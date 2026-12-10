@@ -11,6 +11,7 @@ import { Dict } from "./dict.js";
 import { Chartansicht } from "./chart.js";
 import { Gruppenansicht } from "./gruppen.js";
 import { Explorer } from "./explorer.js";
+import { GeniusChat } from "./genius.js";
 import * as ui from "./ui.js";
 
 const $ = (id) => document.getElementById(id);
@@ -26,8 +27,9 @@ const state = {
   namen: new Map(),   // id => Name, damit die Merkliste lesbar bleibt
 };
 
-/** Die beiden grossen Ansichten. */
+/** Die grossen Ansichten, erst beim ersten Aufruf gebaut. */
 let explorer = null;
+let geniuschat = null;
 
 /** Rechnet die Merkliste als Interaktion, Penta oder Organisationsmodell. */
 const gruppenansicht = new Gruppenansicht({
@@ -57,16 +59,30 @@ async function zeigeGruppe(art) {
 }
 
 function moduswechsel(modus) {
-  const aufEndpunkte = modus === "explorer";
+  const ansichten = {
+    charts:   { view: "viewCharts",   tab: "modeCharts" },
+    explorer: { view: "viewExplorer", tab: "modeExplorer" },
+    genius:   { view: "viewGenius",   tab: "modeGenius" },
+  };
 
-  $("viewCharts").hidden = aufEndpunkte;
-  $("viewExplorer").hidden = !aufEndpunkte;
-  $("modeCharts").setAttribute("aria-selected", String(!aufEndpunkte));
-  $("modeExplorer").setAttribute("aria-selected", String(aufEndpunkte));
+  for (const [name, { view, tab }] of Object.entries(ansichten)) {
+    const aktiv = name === modus;
+    $(view).hidden = !aktiv;
+    $(tab).setAttribute("aria-selected", String(aktiv));
+  }
 
-  if (aufEndpunkte && !explorer) {
+  if (modus === "explorer" && !explorer) {
     explorer = new Explorer(api, $("viewExplorer"));
     explorer.laden();
+  }
+
+  if (modus === "genius") {
+    if (!geniuschat) {
+      geniuschat = new GeniusChat({ api, wurzel: $("viewGenius") });
+      geniuschat.zeichne();
+    } else {
+      geniuschat.aktualisieren();
+    }
   }
 }
 
@@ -375,6 +391,7 @@ $("lang").value = api.lang;
 $("connect").onclick = verbinden;
 $("modeCharts").onclick = () => moduswechsel("charts");
 $("modeExplorer").onclick = () => moduswechsel("explorer");
+$("modeGenius").onclick = () => moduswechsel("genius");
 
 $("forget").onclick = () => {
   api.forgetToken();

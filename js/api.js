@@ -204,10 +204,17 @@ export class Api {
     return (await this.#json(`/charts/${id}/sections`)).data;
   }
 
-  /** Ein Erklaerbereich als geordnete Bloecke plus Fliesstext. */
+  /**
+   * Ein Erklaerbereich als geordnete Bloecke plus Fliesstext.
+   *
+   * `section` wird kodiert: ein Pfadteil, der aus fremder Hand kommt, darf
+   * die Adresse nicht verlassen koennen. `new URL()` loest "../" auf, ein
+   * Bereichsname mit Schraegstrich fuehrt sonst auf einen anderen Endpunkt.
+   */
   async getSection(id, section, { includeHtml = false } = {}) {
     const params = includeHtml ? { include_html: 1 } : {};
-    return (await this.#json(`/charts/${id}/sections/${section}`, { params })).data;
+    const pfad = `/charts/${encodeURIComponent(id)}/sections/${encodeURIComponent(section)}`;
+    return (await this.#json(pfad, { params })).data;
   }
 
   /** Welche Grafiken es zu einem Chart gibt. */
@@ -392,13 +399,21 @@ export class Api {
     return daten.values || {};
   }
 
-  /** Mehrere Texttypen in einem Aufruf. */
-  async dictionaries(typen) {
-    const daten = (await this.#json("/reference/texts", {
+  /**
+   * Mehrere Texttypen in einem Aufruf.
+   *
+   * Mit `mitMeta` kommen zusaetzlich die Angaben der API zurueck, darunter
+   * `unknown` - die Typen, die es nicht gibt. Ohne das Flag bleibt die Form
+   * wie bisher, damit js/dict.js unveraendert weiterlaeuft.
+   */
+  async dictionaries(typen, { mitMeta = false } = {}) {
+    const antwort = await this.#json("/reference/texts", {
       params: { types: typen.join(",") },
-    })).data;
+    });
 
-    return daten.types || {};
+    const typenDaten = antwort.data?.types || {};
+
+    return mitMeta ? { types: typenDaten, meta: antwort.meta || {} } : typenDaten;
   }
 
   /**
@@ -410,7 +425,20 @@ export class Api {
     const params = {};
     if (all) params.include = "values";
     if (keywords) params.keywords = keywords.join(",");
-    return (await this.#json(`/reference/texts/${type}`, { params })).data;
+    // Kodiert, aus demselben Grund wie in getSection.
+    return (await this.#json(`/reference/texts/${encodeURIComponent(type)}`, { params })).data;
+  }
+
+  // ---- Deutungshilfe -----------------------------------------------------
+
+  /** Welche Anwendungsfaelle es gibt und welche Bereiche jeder braucht. */
+  async interpretationGuides() {
+    return (await this.#json("/interpretation-guides")).data;
+  }
+
+  /** Anweisung und Interpretationsleitfaden eines Anwendungsfalls. */
+  async interpretationGuide(useCase) {
+    return (await this.#json(`/interpretation-guides/${encodeURIComponent(useCase)}`)).data;
   }
 
   /** Die Beschreibung aller Endpunkte (OpenAPI) als Objekt. */
